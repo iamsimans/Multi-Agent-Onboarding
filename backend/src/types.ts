@@ -1,3 +1,7 @@
+/**
+ * Shared contracts for the API, agents, and UI.
+ * Zod schemas validate incoming JSON. TypeScript types are inferred from those schemas.
+ */
 import { z } from 'zod';
 
 const Person = z.object({
@@ -14,6 +18,7 @@ export const AgentNameSchema = z.enum([
 ]);
 export type AgentName = z.infer<typeof AgentNameSchema>;
 
+/** One synthetic onboarding case. simulateFailure is only for demoing retries. */
 export const CaseSchema = z.object({
   id: z.string().min(1),
   profile: Person,
@@ -29,6 +34,7 @@ export const CaseSchema = z.object({
 });
 export type OnboardingCase = z.infer<typeof CaseSchema>;
 
+/** A single check result passed from one agent to the next. */
 export const FindingSchema = z.object({
   code: z.string().min(1),
   severity: z.enum(['info', 'warn', 'block']),
@@ -36,6 +42,7 @@ export const FindingSchema = z.object({
 });
 export type Finding = z.infer<typeof FindingSchema>;
 
+/** What the supervisor stores after one agent finishes or fails. */
 export const AgentResultSchema = z.object({
   agent: AgentNameSchema,
   goal: z.string(),
@@ -43,6 +50,7 @@ export const AgentResultSchema = z.object({
   findings: z.array(FindingSchema),
   attempts: z.number().int().positive(),
   error: z.string().optional(),
+  summary: z.string().optional(),
   startedAt: z.string(),
   endedAt: z.string(),
 });
@@ -59,6 +67,7 @@ export const RecommendationOutputSchema = z.object({
 });
 export type RecommendationOutput = z.infer<typeof RecommendationOutputSchema>;
 
+/** Final supervisor output saved on the run and shown in the UI. */
 export interface RunResult {
   results: AgentResult[];
   recommendation: Recommendation;
@@ -66,4 +75,6 @@ export interface RunResult {
   status: Exclude<RunStatus, 'DECIDED'>;
   autonomyMode: AutonomyMode;
   policyNote: string;
+  narrative?: string;
+  llm?: { provider: string; model: string };
 }

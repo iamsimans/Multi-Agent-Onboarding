@@ -1,3 +1,8 @@
+/**
+ * The four review agents.
+ * Each agent has one job, typed input, and typed output.
+ * Rules decide the findings. The LLM may later rewrite the wording.
+ */
 import type {
   AgentName,
   AgentResult,
@@ -6,7 +11,7 @@ import type {
   RecommendationOutput,
 } from './types.js';
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const same = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase();
 const info = (code: string, evidence: string): Finding => ({ code, severity: 'info', evidence });
 const warn = (code: string, evidence: string): Finding => ({ code, severity: 'warn', evidence });
 const block = (code: string, evidence: string): Finding => ({ code, severity: 'block', evidence });
@@ -23,103 +28,144 @@ export interface RecommendationAgent {
   run(input: OnboardingCase, prior: AgentResult[]): Promise<RecommendationOutput>;
 }
 
-/** Checks that required identity, address, and employment evidence is present. */
+/** Agent 1: confirm the file has the documents needed for review. */
 export const documentCompleteness: SpecialistAgent = {
   name: 'DocumentCompleteness',
   goal: 'Confirm required onboarding documents and fields are present',
-  async run(c) {
+  async run(onboardingCase) {
     const findings: Finding[] = [];
-    if (!c.idDocument) findings.push(warn('MISSING_ID', 'No identity document was supplied'));
-    if (!c.addressProof) findings.push(warn('MISSING_ADDRESS_PROOF', 'No address proof was supplied'));
-    if (!c.employer.trim()) findings.push(warn('MISSING_EMPLOYER', 'Employer or company name is empty'));
-    if (!findings.length) findings.push(info('DOCUMENTS_COMPLETE', 'Identity, address, and employer fields are present'));
+
+    if (!onboardingCase.idDocument) {
+      findings.push(warn('MISSING_ID', 'No identity document was supplied'));
+    }
+    if (!onboardingCase.addressProof) {
+      findings.push(warn('MISSING_ADDRESS_PROOF', 'No address proof was supplied'));
+    }
+    if (!onboardingCase.employer.trim()) {
+      findings.push(warn('MISSING_EMPLOYER', 'Employer or company name is empty'));
+    }
+    if (!findings.length) {
+      findings.push(info('DOCUMENTS_COMPLETE', 'Identity, address, and employer fields are present'));
+    }
+
     return findings;
   },
 };
 
-/** Compares profile details with documents. Uses completeness findings to skip impossible checks. */
+/**
+ * Agent 2: compare profile details with the documents.
+ * It reads Agent 1 findings so it can skip checks that cannot run.
+ */
 export const identityConsistency: SpecialistAgent = {
   name: 'IdentityConsistency',
   goal: 'Compare identity and address details across the profile and supporting documents',
-  async run(c, prior) {
+  async run(onboardingCase, priorResults) {
     const findings: Finding[] = [];
-    const completeness = prior.find((r) => r.agent === 'DocumentCompleteness');
-    const missing = new Set(
+    const completeness = priorResults.find((result) => result.agent === 'DocumentCompleteness');
+    const missingCodes = new Set(
       (completeness?.findings ?? [])
-        .filter((f) => f.code.startsWith('MISSING_'))
-        .map((f) => f.code),
+        .filter((finding) => finding.code.startsWith('MISSING_'))
+        .map((finding) => finding.code),
     );
 
     if (completeness?.status === 'failed') {
-      findings.push(warn('COMPLETENESS_UNAVAILABLE', 'Document completeness output was unavailable, so identity checks ran with reduced context'));
+      findings.push(warn(
+        'COMPLETENESS_UNAVAILABLE',
+        'Document completeness output was unavailable, so identity checks ran with reduced context',
+      ));
     }
 
-    if (!c.idDocument || missing.has('MISSING_ID')) {
-      findings.push(warn('IDENTITY_CHECK_SKIPPED', 'Identity document is missing, so name and date-of-birth comparison could not run'));
+    if (!onboardingCase.idDocument || missingCodes.has('MISSING_ID')) {
+      findings.push(warn(
+        'IDENTITY_CHECK_SKIPPED',
+        'Identity document is missing, so name and date-of-birth comparison could not run',
+      ));
     } else {
-      if (!same(c.idDocument.name, c.profile.name)) {
-        findings.push(warn('NAME_MISMATCH', `Profile name "${c.profile.name}" differs from ID name "${c.idDocument.name}"`));
+      if (!same(onboardingCase.idDocument.name, onboardingCase.profile.name)) {
+        findings.push(warn(
+          'NAME_MISMATCH',
+          `Profile name "${onboardingCase.profile.name}" differs from ID name "${onboardingCase.idDocument.name}"`,
+        ));
       }
-      if (c.idDocument.dob !== c.profile.dob) {
-        findings.push(warn('DOB_MISMATCH', `Profile date of birth ${c.profile.dob} differs from ID date of birth ${c.idDocument.dob}`));
+      if (onboardingCase.idDocument.dob !== onboardingCase.profile.dob) {
+        findings.push(warn(
+          'DOB_MISMATCH',
+          `Profile date of birth ${onboardingCase.profile.dob} differs from ID date of birth ${onboardingCase.idDocument.dob}`,
+        ));
       }
-      if (!same(c.idDocument.address, c.profile.address)) {
+      if (!same(onboardingCase.idDocument.address, onboardingCase.profile.address)) {
         findings.push(warn('ID_ADDRESS_MISMATCH', 'Address on the identity document differs from the customer profile'));
       }
     }
 
-    if (!c.addressProof || missing.has('MISSING_ADDRESS_PROOF')) {
-      findings.push(warn('ADDRESS_CHECK_SKIPPED', 'Address proof is missing, so the residential address could not be corroborated'));
-    } else if (!same(c.addressProof.address, c.profile.address)) {
+    if (!onboardingCase.addressProof || missingCodes.has('MISSING_ADDRESS_PROOF')) {
+      findings.push(warn(
+        'ADDRESS_CHECK_SKIPPED',
+        'Address proof is missing, so the residential address could not be corroborated',
+      ));
+    } else if (!same(onboardingCase.addressProof.address, onboardingCase.profile.address)) {
       findings.push(warn('ADDRESS_MISMATCH', 'Proof of address differs from the customer profile'));
     }
 
     if (!findings.length) {
       findings.push(info('IDENTITY_CONSISTENT', 'Profile, identity document, and address proof agree'));
     }
+
     return findings;
   },
 };
 
-/** Flags basic synthetic risk indicators. Independent of document findings. */
+/** Agent 3: flag the synthetic risk indicators on the case. */
 export const riskIndicator: SpecialistAgent = {
   name: 'RiskIndicator',
   goal: 'Identify basic sanctions, PEP, and high-risk country indicators',
-  async run(c) {
+  async run(onboardingCase) {
     const findings: Finding[] = [];
-    if (c.risk.sanctionsHit) findings.push(block('SANCTIONS_HIT', 'Synthetic sanctions screening returned a match'));
-    if (c.risk.pep) findings.push(warn('PEP', 'Customer is marked as a politically exposed person'));
-    if (c.risk.highRiskCountry) findings.push(warn('HIGH_RISK_COUNTRY', 'Customer has a high-risk country link'));
-    if (!findings.length) findings.push(info('NO_RISK_INDICATORS', 'No PEP, sanctions, or high-risk country indicators were present'));
+
+    if (onboardingCase.risk.sanctionsHit) {
+      findings.push(block('SANCTIONS_HIT', 'Synthetic sanctions screening returned a match'));
+    }
+    if (onboardingCase.risk.pep) {
+      findings.push(warn('PEP', 'Customer is marked as a politically exposed person'));
+    }
+    if (onboardingCase.risk.highRiskCountry) {
+      findings.push(warn('HIGH_RISK_COUNTRY', 'Customer has a high-risk country link'));
+    }
+    if (!findings.length) {
+      findings.push(info('NO_RISK_INDICATORS', 'No PEP, sanctions, or high-risk country indicators were present'));
+    }
+
     return findings;
   },
 };
 
 /**
- * Consolidates specialist findings into a recommendation.
- * This agent recommends only; it never writes a decision or changes case status.
+ * Agent 4: turn specialist findings into APPROVE, REJECT, or REFER.
+ * This agent recommends only. It never writes a human decision.
  */
 export const recommendationAgent: RecommendationAgent = {
   name: 'Recommendation',
   goal: 'Produce an approve, reject, or refer recommendation from typed specialist findings',
-  async run(_c, prior) {
-    const findings = prior.flatMap((r) => r.findings.filter((f) => f.severity !== 'info'));
+  async run(_onboardingCase, priorResults) {
+    const findings = priorResults.flatMap((result) => result.findings.filter((finding) => finding.severity !== 'info'));
     const reasons = [
-      ...prior.filter((r) => r.status === 'failed').map((r) => `${r.agent} failed after ${r.attempts} attempts: ${r.error}`),
-      ...findings.map((f) => `${f.code}: ${f.evidence}`),
+      ...priorResults
+        .filter((result) => result.status === 'failed')
+        .map((result) => `${result.agent} failed after ${result.attempts} attempts: ${result.error}`),
+      ...findings.map((finding) => `${finding.code}: ${finding.evidence}`),
     ];
 
-    if (prior.some((r) => r.status === 'failed')) {
+    if (priorResults.some((result) => result.status === 'failed')) {
       return {
         recommendation: 'REFER',
         reasons: reasons.length ? reasons : ['A specialist agent failed, so the case needs manual review'],
         findings,
       };
     }
-    if (findings.some((f) => f.severity === 'block')) {
+    if (findings.some((finding) => finding.severity === 'block')) {
       return { recommendation: 'REJECT', reasons, findings };
     }
-    if (findings.some((f) => f.severity === 'warn')) {
+    if (findings.some((finding) => finding.severity === 'warn')) {
       return { recommendation: 'REFER', reasons, findings };
     }
     return {
@@ -130,6 +176,7 @@ export const recommendationAgent: RecommendationAgent = {
   },
 };
 
+/** Run order used by the supervisor. Recommendation runs after these three. */
 export const specialists: SpecialistAgent[] = [
   documentCompleteness,
   identityConsistency,

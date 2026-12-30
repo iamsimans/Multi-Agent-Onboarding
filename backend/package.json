@@ -1,3 +1,21 @@
-{"name":"backend","type":"module","scripts":{"dev":"tsx watch --env-file=.env src/server.ts","test":"tsx --test src/*.test.ts","typecheck":"tsc --noEmit"},
-"dependencies":{"express":"^4.21.0","mysql2":"^3.11.0","zod":"^3.23.0"},
-"devDependencies":{"tsx":"^4.19.0","typescript":"^5.6.0","@types/express":"^4.17.21","@types/node":"^22.0.0"}}
+{
+  "name": "backend",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "description": "Start the API with: npm run dev. Run tests with: npm test.",
+  "dependencies": {
+    "express": "^4.21.0",
+    "mysql2": "^3.11.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.0.0"
+  }
+}
