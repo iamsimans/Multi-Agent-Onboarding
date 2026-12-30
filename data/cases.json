@@ -1,111 +1,51 @@
 [
- {
-  "id": "C-001",
-  "profile": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
+  {
+    "id": "C-001",
+    "profile": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "idDocument": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "addressProof": { "address": "1 Sample Street" },
+    "employer": "Example Ltd",
+    "risk": { "pep": false, "sanctionsHit": false, "highRiskCountry": false }
   },
-  "idDocument": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
+  {
+    "id": "C-002",
+    "profile": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "idDocument": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "addressProof": null,
+    "employer": "Example Ltd",
+    "risk": { "pep": false, "sanctionsHit": false, "highRiskCountry": false }
   },
-  "addressProof": {
-   "address": "1 Sample Street"
+  {
+    "id": "C-003",
+    "profile": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "idDocument": { "name": "Asha Demo", "dob": "1991-04-12", "address": "1 Sample Street" },
+    "addressProof": { "address": "1 Sample Street" },
+    "employer": "Example Ltd",
+    "risk": { "pep": false, "sanctionsHit": false, "highRiskCountry": false }
   },
-  "employer": "Example Ltd",
-  "risk": {
-   "pep": false,
-   "sanctionsHit": false,
-   "highRiskCountry": false
+  {
+    "id": "C-004",
+    "profile": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "idDocument": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "addressProof": { "address": "1 Sample Street" },
+    "employer": "Example Ltd",
+    "risk": { "pep": false, "sanctionsHit": true, "highRiskCountry": false }
+  },
+  {
+    "id": "C-005",
+    "profile": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "idDocument": { "name": "Asha Demo", "dob": "1990-04-12", "address": "1 Sample Street" },
+    "addressProof": { "address": "1 Sample Street" },
+    "employer": "Example Ltd",
+    "risk": { "pep": false, "sanctionsHit": false, "highRiskCountry": false },
+    "simulateFailure": "IdentityConsistency"
+  },
+  {
+    "id": "C-006",
+    "profile": { "name": "Ravi Sample", "dob": "1984-11-03", "address": "22 Demo Road" },
+    "idDocument": { "name": "Ravi Sample", "dob": "1984-11-03", "address": "22 Demo Road" },
+    "addressProof": { "address": "22 Demo Road" },
+    "employer": "Northwind Demo LLC",
+    "risk": { "pep": true, "sanctionsHit": false, "highRiskCountry": true }
   }
- },
- {
-  "id": "C-002",
-  "profile": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "idDocument": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "addressProof": null,
-  "employer": "Example Ltd",
-  "risk": {
-   "pep": false,
-   "sanctionsHit": false,
-   "highRiskCountry": false
-  }
- },
- {
-  "id": "C-003",
-  "profile": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "idDocument": {
-   "name": "Asha Demo",
-   "dob": "1991-04-12",
-   "address": "1 Sample Street"
-  },
-  "addressProof": {
-   "address": "1 Sample Street"
-  },
-  "employer": "Example Ltd",
-  "risk": {
-   "pep": false,
-   "sanctionsHit": false,
-   "highRiskCountry": false
-  }
- },
- {
-  "id": "C-004",
-  "profile": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "idDocument": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "addressProof": {
-   "address": "1 Sample Street"
-  },
-  "employer": "Example Ltd",
-  "risk": {
-   "pep": false,
-   "sanctionsHit": true,
-   "highRiskCountry": false
-  }
- },
- {
-  "id": "C-005",
-  "profile": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "idDocument": {
-   "name": "Asha Demo",
-   "dob": "1990-04-12",
-   "address": "1 Sample Street"
-  },
-  "addressProof": {
-   "address": "1 Sample Street"
-  },
-  "employer": "Example Ltd",
-  "risk": {
-   "pep": false,
-   "sanctionsHit": false,
-   "highRiskCountry": false
-  },
-  "simulateFailure": "TwinCheck"
- }
 ]

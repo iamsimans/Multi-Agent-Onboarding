@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light;
+  --bg: #eef2f5;
+  --paper: #fff;
+  --ink: #14263a;
+  --muted: #4d6278;
+  --line: #b9c6d3;
+  --good: #1d7a55;
+  --flag: #a86400;
+  --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0f1a26;
+    --paper: #172536;
+    --ink: #e6edf4;
+    --muted: #b7c6d4;
+    --line: #38506a;
+    --good: #62c79c;
+    --flag: #f0b254;
+    --bad: #ff8a80;
+  }
+}
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 52rem; margin: auto; padding: 1rem 1rem 3rem; }
+header p, .eyebrow { color: var(--muted); }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-bottom: 0; }
+section { background: var(--paper); border: 1px solid var(--line); padding: 1rem; margin-top: 1rem; }
+button, input, select { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: .4rem .8rem; margin: .25rem .5rem .25rem 0; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button[aria-pressed=true], .primary { background: var(--ink); color: var(--bg); }
+label { display: block; margin: .4rem 0; }
+label input, label select { display: block; max-width: 100%; width: 100%; box-sizing: border-box; }
+.check { display: flex; align-items: center; gap: .5rem; }
+.check input { width: auto; margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .5rem 1rem; }
+.grid .primary, .grid .check { grid-column: 1 / -1; }
+.upload input { display: block; margin-top: .4rem; }
+dl { display: grid; gap: .5rem; margin: 0 0 1rem; }
+dl > div { display: grid; grid-template-columns: 11rem 1fr; gap: .75rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+@media (max-width: 40rem) {
+  dl > div { grid-template-columns: 1fr; gap: .15rem; }
+}
+ol { list-style: none; padding: 0; }
+ol li { border-left: 4px solid; padding: .25rem .75rem; margin-bottom: .75rem; }
+.good { border-color: var(--good); }
+.flag { border-color: var(--flag); }
+.bad { border-color: var(--bad); }
+[role=alert] { color: var(--bad); }
+pre { overflow-x: auto; }
