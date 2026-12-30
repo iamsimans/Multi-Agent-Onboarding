@@ -1,0 +1,111 @@
+[
+ {
+  "id": "C-001",
+  "profile": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "idDocument": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "addressProof": {
+   "address": "1 Sample Street"
+  },
+  "employer": "Example Ltd",
+  "risk": {
+   "pep": false,
+   "sanctionsHit": false,
+   "highRiskCountry": false
+  }
+ },
+ {
+  "id": "C-002",
+  "profile": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "idDocument": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "addressProof": null,
+  "employer": "Example Ltd",
+  "risk": {
+   "pep": false,
+   "sanctionsHit": false,
+   "highRiskCountry": false
+  }
+ },
+ {
+  "id": "C-003",
+  "profile": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "idDocument": {
+   "name": "Asha Demo",
+   "dob": "1991-04-12",
+   "address": "1 Sample Street"
+  },
+  "addressProof": {
+   "address": "1 Sample Street"
+  },
+  "employer": "Example Ltd",
+  "risk": {
+   "pep": false,
+   "sanctionsHit": false,
+   "highRiskCountry": false
+  }
+ },
+ {
+  "id": "C-004",
+  "profile": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "idDocument": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "addressProof": {
+   "address": "1 Sample Street"
+  },
+  "employer": "Example Ltd",
+  "risk": {
+   "pep": false,
+   "sanctionsHit": true,
+   "highRiskCountry": false
+  }
+ },
+ {
+  "id": "C-005",
+  "profile": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "idDocument": {
+   "name": "Asha Demo",
+   "dob": "1990-04-12",
+   "address": "1 Sample Street"
+  },
+  "addressProof": {
+   "address": "1 Sample Street"
+  },
+  "employer": "Example Ltd",
+  "risk": {
+   "pep": false,
+   "sanctionsHit": false,
+   "highRiskCountry": false
+  },
+  "simulateFailure": "TwinCheck"
+ }
+]
