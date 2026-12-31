@@ -180,14 +180,14 @@ curl http://127.0.0.1:3001/api/cases
 
 ## Demo cases
 
-| Case | What it shows |
-| --- | --- |
-| `C-001` | Clean file. All agents should pass. |
-| `C-002` | Missing address proof. Completeness and Identity both flag it. |
-| `C-003` | Date of birth on the ID does not match the profile. |
+| Case      | What it shows                                                         |
+| --------- | --------------------------------------------------------------------- |
+| `C-001` | Clean file. All agents should pass.                                   |
+| `C-002` | Missing address proof. Completeness and Identity both flag it.        |
+| `C-003` | Date of birth on the ID does not match the profile.                   |
 | `C-004` | Sanctions hit. Risk blocks the case and the recommendation is Reject. |
-| `C-005` | Identity agent fails on purpose, retries, then the case is referred. |
-| `C-006` | PEP and high-risk country. Refer for manual review. |
+| `C-005` | Identity agent fails on purpose, retries, then the case is referred.  |
+| `C-006` | PEP and high-risk country. Refer for manual review.                   |
 
 You can also upload `data/upload-example.json` from the UI.
 
@@ -195,12 +195,12 @@ You can also upload `data/upload-example.json` from the UI.
 
 Each agent has a goal, typed input, typed output, and one role in the workflow. The brief asks for more than a set of helper functions: Identity reads Completeness output, Recommendation reads every prior result, and a failed agent cannot be ignored.
 
-| Agent | Goal | Input | Output |
-| --- | --- | --- | --- |
-| DocumentCompleteness | Find missing identity, address, or employer evidence | Case | Typed findings |
-| IdentityConsistency | Compare profile details with documents | Case + completeness results | Typed findings, including skipped checks |
-| RiskIndicator | Flag PEP, sanctions, and high-risk country indicators | Case | Typed findings |
-| Recommendation | Turn specialist results into APPROVE / REJECT / REFER | All prior agent results | Recommendation, reasons, findings |
+| Agent                | Goal                                                  | Input                       | Output                                   |
+| -------------------- | ----------------------------------------------------- | --------------------------- | ---------------------------------------- |
+| DocumentCompleteness | Find missing identity, address, or employer evidence  | Case                        | Typed findings                           |
+| IdentityConsistency  | Compare profile details with documents                | Case + completeness results | Typed findings, including skipped checks |
+| RiskIndicator        | Flag PEP, sanctions, and high-risk country indicators | Case                        | Typed findings                           |
+| Recommendation       | Turn specialist results into APPROVE / REJECT / REFER | All prior agent results     | Recommendation, reasons, findings        |
 
 Finding shape:
 
@@ -256,23 +256,23 @@ backend/.env.example              Environment template
 
 ## Requirements coverage
 
-| Requirement | Where it is covered |
-| --- | --- |
-| React, Node.js, TypeScript | `frontend/` and `backend/` |
-| Relational database | MySQL tables in `db/schema.sql` |
-| Agent orchestration | Custom supervisor in `backend/src/orchestrator.ts` |
-| LLM or mocked AI | Rule agents by default; optional Ollama or OpenAI explanations |
-| Create, upload, or select a case | UI sidebar, create form, JSON upload |
-| Profile, identity, address, employment, documents, risk | Case schema and sample data |
-| At least three specialised agents | Four agents in `backend/src/agents.ts` |
-| Typed hand-offs | `Finding`, `AgentResult`, `RecommendationOutput` |
-| Supervisor / orchestrator | `conduct()` |
-| Approve / Reject / Refer with reasons | Recommendation agent and UI outcome panel |
-| Execution trace, findings, outcome | Live agent cards plus the execution trace table |
-| Failure and incomplete output | 3 retries, timeout, failed status, REFER |
-| Two autonomy modes | Human approval, and review only on exception |
-| Synthetic data only | `data/cases.json` and `data/upload-example.json` |
-| `.env.example`, schema, sample data, tests | `backend/.env.example`, `db/schema.sql`, `data/`, `orchestrator.test.ts` |
+| Requirement                                             | Where it is covered                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| React, Node.js, TypeScript                              | `frontend/` and `backend/`                                                   |
+| Relational database                                     | MySQL tables in `db/schema.sql`                                                |
+| Agent orchestration                                     | Custom supervisor in `backend/src/orchestrator.ts`                             |
+| LLM or mocked AI                                        | Rule agents by default; optional Ollama or OpenAI explanations                   |
+| Create, upload, or select a case                        | UI sidebar, create form, JSON upload                                             |
+| Profile, identity, address, employment, documents, risk | Case schema and sample data                                                      |
+| At least three specialised agents                       | Four agents in `backend/src/agents.ts`                                         |
+| Typed hand-offs                                         | `Finding`, `AgentResult`, `RecommendationOutput`                           |
+| Supervisor / orchestrator                               | `conduct()`                                                                    |
+| Approve / Reject / Refer with reasons                   | Recommendation agent and UI outcome panel                                        |
+| Execution trace, findings, outcome                      | Live agent cards plus the execution trace table                                  |
+| Failure and incomplete output                           | 3 retries, timeout, failed status, REFER                                         |
+| Two autonomy modes                                      | Human approval, and review only on exception                                     |
+| Synthetic data only                                     | `data/cases.json` and `data/upload-example.json`                             |
+| `.env.example`, schema, sample data, tests            | `backend/.env.example`, `db/schema.sql`, `data/`, `orchestrator.test.ts` |
 
 ## Assumptions
 
@@ -343,7 +343,7 @@ This assignment was implemented with **Cursor**, using **Grok** as the AI coding
 - Adding the live sequential run view and optional Ollama explanations
 - Writing workflow tests and setup documentation
 
-### Design decisions in this solution
+### I made these decisions
 
 These are the decisions that shape the submitted design:
 
