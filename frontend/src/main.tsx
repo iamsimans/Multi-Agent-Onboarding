@@ -9,7 +9,8 @@
  *   1. Loads cases from GET /api/cases
  *   2. Starts a live review with POST /api/runs
  *   3. Shows each agent as it starts, finishes, and hands off
- *   4. Lets a human record Approve or Reject when the policy requires it
+ *   4. Displays the execution trace, findings, reasons, and final outcome
+ *   5. Lets a human record Approve or Reject when the policy requires it
  */
 import { createRoot } from 'react-dom/client';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -289,6 +290,12 @@ function App() {
                   <span>{run.status === 'AUTO_APPROVED' ? 'Auto-approved by policy' : decided ? `${decided} by ${reviewer}` : 'Waiting for a human decision'}</span>
                 </div>
                 {run.narrative && <p className="narrative">{run.narrative}</p>}
+                <p className="muted">{run.policyNote}</p>
+                {run.reasons.length > 0 && (
+                  <ul className="reasons">
+                    {run.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}
+                  </ul>
+                )}
                 {run.status !== 'AUTO_APPROVED' && !decided && (
                   <div className="decision">
                     <input placeholder="Reviewer name" value={reviewer} onChange={(event) => setReviewer(event.target.value)} />
@@ -300,6 +307,40 @@ function App() {
               </>
             )}
           </section>
+
+          {(live.results.length > 0 || run) && (
+            <section className="trace" aria-label="Execution trace">
+              <strong>Execution trace</strong>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Agent</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                    <th>Findings</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(run?.results ?? live.results).map((result) => (
+                    <tr key={result.agent}>
+                      <td>{result.agent}</td>
+                      <td>{result.status}</td>
+                      <td>{result.attempts}</td>
+                      <td>
+                        {result.status === 'failed'
+                          ? result.error
+                          : result.findings.length
+                            ? result.findings.map((finding) => `${finding.code} (${finding.severity}): ${finding.evidence}`).join(' · ')
+                            : result.agent === 'Recommendation' && run
+                              ? `${run.recommendation}: ${run.reasons.join(' · ')}`
+                              : 'No findings'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
         </main>
       </div>
 

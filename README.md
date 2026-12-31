@@ -1,8 +1,65 @@
 # Multi-Agent Onboarding Case Reviewer
 
-This is a full-stack TypeScript app. A reviewer picks a **synthetic** bank onboarding case. Four agents inspect it in order, then a human or a policy rule records the outcome.
+This is a full-stack TypeScript app for a synthetic bank onboarding review. A reviewer creates, uploads, or selects a case. Four specialised agents inspect it in order. The supervisor then produces Approve, Reject, or Refer for manual review. A human, or a limited policy rule, records the outcome.
 
 Agents only recommend. They never open or reject an account.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Reviewer[Reviewer UI<br/>React + TypeScript]
+  API[Express API<br/>Node.js + TypeScript]
+  DB[(MySQL)]
+  Supervisor[Supervisor<br/>orchestrator.ts]
+  Agents[Specialist agents<br/>agents.ts]
+  LLM[Optional LLM<br/>Ollama or OpenAI]
+  Gate[Autonomy gate]
+  Decision[Human decision API]
+
+  Reviewer -->|create / upload / select case| API
+  Reviewer -->|POST /api/runs SSE| API
+  API --> DB
+  API --> Supervisor
+  Supervisor --> Agents
+  Agents -->|typed findings| Supervisor
+  Supervisor -.->|rewrite wording only| LLM
+  Supervisor --> Gate
+  Gate -->|AWAITING_HUMAN or AUTO_APPROVED| API
+  Reviewer -->|Approve or Reject| Decision
+  Decision --> DB
+```
+
+```mermaid
+sequenceDiagram
+  participant UI as Reviewer UI
+  participant API as Express API
+  participant S as Supervisor
+  participant C as Completeness
+  participant I as Identity
+  participant R as Risk
+  participant Rec as Recommendation
+  participant G as Autonomy gate
+
+  UI->>API: POST /api/runs with case and mode
+  API->>S: conduct(case, mode)
+  S->>C: case
+  C-->>S: typed findings
+  S->>I: case + completeness results
+  I-->>S: typed findings
+  S->>R: case
+  R-->>S: typed findings
+  S->>Rec: all prior agent results
+  Rec-->>S: APPROVE / REJECT / REFER + reasons
+  S->>G: recommendation + agent health
+  G-->>API: AWAITING_HUMAN or AUTO_APPROVED
+  API-->>UI: live start / result / handoff / done events
+  UI->>API: human Approve or Reject when required
+```
+
+The frontend and backend are separate apps. Vite serves the UI on port 5173 and proxies `/api` to the Express server on port 3001. MySQL stores created cases, review runs, and human decisions.
+
+The supervisor is a custom TypeScript orchestrator. It owns agent order, typed hand-offs, retries, timeouts, termination, and the autonomy gate.
 
 ## What you need
 
@@ -50,7 +107,7 @@ Edit `backend/.env`:
 
 ```bash
 # MySQL connection used by the API
-DATABASE_URL=mysql://root:root@127.0.0.1:3306/onboarding
+DATABASE_URL=mysql://root:root@127.0.0.1:3306/onboarding?allowPublicKeyRetrieval=true
 
 # Local explanations. Use "off" to keep the original rule text.
 LLM_PROVIDER=ollama
@@ -64,6 +121,8 @@ Start Ollama if you want the rewritten explanations:
 ollama serve
 ollama pull llama3.2:3b
 ```
+
+The assignment allows a mocked AI implementation. With `LLM_PROVIDER=off`, the agents still run as deterministic specialists and the original rule text is shown.
 
 ### 3. Install dependencies
 
@@ -97,8 +156,6 @@ Terminal 2, UI on http://localhost:5173:
 cd frontend
 npm run dev
 ```
-
-The Vite dev server forwards `/api` to the backend, so the browser only needs port 5173.
 
 Open http://localhost:5173 and click **Run review**.
 
@@ -134,36 +191,9 @@ curl http://127.0.0.1:3001/api/cases
 
 You can also upload `data/upload-example.json` from the UI.
 
-## How a review works
-
-1. The UI sends the selected case and autonomy mode to `POST /api/runs`.
-2. The supervisor runs agents one at a time:
-   - Document Completeness
-   - Identity Consistency, using the completeness result
-   - Risk Indicator
-   - Recommendation
-3. Each finished agent passes typed findings to the next agent.
-4. The UI receives those steps as a live stream, so you can watch the hand-off.
-5. Rules decide the findings and the recommendation. Ollama may rewrite the wording. It cannot change Approve / Reject / Refer.
-6. In **Human approval**, every case waits for a named reviewer. In **Review on exception**, only a clean Approve can be recorded automatically.
-
-## Project layout
-
-```text
-backend/src/types.ts          Shared Zod contracts and TypeScript types
-backend/src/agents.ts         The four agents and their rule checks
-backend/src/orchestrator.ts   Supervisor: order, retries, hand-offs, autonomy
-backend/src/llm.ts            Optional Ollama or OpenAI explanation rewrite
-backend/src/server.ts         Express API and MySQL persistence
-backend/src/orchestrator.test.ts
-frontend/src/main.tsx         Reviewer UI
-frontend/src/api.ts           Browser calls to the API
-frontend/src/agentCatalog.ts  Short labels shown on the agent cards
-data/cases.json               Synthetic sample cases
-db/schema.sql                 MySQL tables
-```
-
 ## Agent responsibilities
+
+Each agent has a goal, typed input, typed output, and one role in the workflow. The brief asks for more than a set of helper functions: Identity reads Completeness output, Recommendation reads every prior result, and a failed agent cannot be ignored.
 
 | Agent | Goal | Input | Output |
 | --- | --- | --- | --- |
@@ -172,10 +202,77 @@ db/schema.sql                 MySQL tables
 | RiskIndicator | Flag PEP, sanctions, and high-risk country indicators | Case | Typed findings |
 | Recommendation | Turn specialist results into APPROVE / REJECT / REFER | All prior agent results | Recommendation, reasons, findings |
 
+Finding shape:
+
+```ts
+{ code: string, severity: 'info' | 'warn' | 'block', evidence: string }
+```
+
+## Workflow and orchestration
+
+1. The UI sends the selected case and autonomy mode to `POST /api/runs`.
+2. The supervisor starts Document Completeness and waits for a typed result.
+3. Identity Consistency runs next and uses the completeness findings.
+4. Risk Indicator runs after identity.
+5. Recommendation reads every prior result and returns APPROVE, REJECT, or REFER with reasons.
+6. Each agent output is validated with Zod. Invalid or thrown output is retried up to 3 times, with a 5 second timeout per attempt.
+7. If an agent still fails, the supervisor records the failure, continues, and Recommendation returns REFER.
+8. The autonomy gate then decides whether a human must act.
+9. The UI shows live start, retry, result, and hand-off events, then the execution trace, findings, reasons, and final outcome.
+
+Termination conditions:
+
+- All four agents have finished or failed after retries.
+- Recommendation has produced a final outcome, or REFER if that agent failed.
+- The run ends as `AWAITING_HUMAN` or `AUTO_APPROVED`.
+- A human decision can move an awaiting run to `DECIDED`.
+
+Rules decide findings and the recommendation. The optional LLM may rewrite the wording. It cannot change finding codes, severity, or Approve / Reject / Refer.
+
 ## Autonomy modes
 
 - `APPROVAL_REQUIRED`: every recommendation waits for a named reviewer.
 - `EXCEPTION_ONLY`: a clean `APPROVE` with healthy agents is stored as `AUTO_APPROVED`. Warnings, rejects, and failures still wait for a human.
+
+In both modes, agents do not execute an account-opening or account-rejection action. The executable action is a separate human decision write, or a policy record in exception-only mode.
+
+## Project layout
+
+```text
+backend/src/types.ts              Shared Zod contracts and TypeScript types
+backend/src/agents.ts             The four agents and their rule checks
+backend/src/orchestrator.ts       Supervisor: order, retries, hand-offs, autonomy
+backend/src/llm.ts                Optional Ollama or OpenAI explanation rewrite
+backend/src/server.ts             Express API and MySQL persistence
+backend/src/orchestrator.test.ts  Workflow tests
+frontend/src/main.tsx             Reviewer UI
+frontend/src/api.ts               Browser calls to the API
+frontend/src/agentCatalog.ts      Short labels shown on the agent cards
+data/cases.json                   Synthetic sample cases
+data/upload-example.json          Sample upload file
+db/schema.sql                     MySQL tables
+backend/.env.example              Environment template
+```
+
+## Requirements coverage
+
+| Requirement | Where it is covered |
+| --- | --- |
+| React, Node.js, TypeScript | `frontend/` and `backend/` |
+| Relational database | MySQL tables in `db/schema.sql` |
+| Agent orchestration | Custom supervisor in `backend/src/orchestrator.ts` |
+| LLM or mocked AI | Rule agents by default; optional Ollama or OpenAI explanations |
+| Create, upload, or select a case | UI sidebar, create form, JSON upload |
+| Profile, identity, address, employment, documents, risk | Case schema and sample data |
+| At least three specialised agents | Four agents in `backend/src/agents.ts` |
+| Typed hand-offs | `Finding`, `AgentResult`, `RecommendationOutput` |
+| Supervisor / orchestrator | `conduct()` |
+| Approve / Reject / Refer with reasons | Recommendation agent and UI outcome panel |
+| Execution trace, findings, outcome | Live agent cards plus the execution trace table |
+| Failure and incomplete output | 3 retries, timeout, failed status, REFER |
+| Two autonomy modes | Human approval, and review only on exception |
+| Synthetic data only | `data/cases.json` and `data/upload-example.json` |
+| `.env.example`, schema, sample data, tests | `backend/.env.example`, `db/schema.sql`, `data/`, `orchestrator.test.ts` |
 
 ## Assumptions
 
@@ -184,12 +281,14 @@ db/schema.sql                 MySQL tables
 - Local Ollama only rewrites explanations. If it is unavailable, the original rule text is kept.
 - A sanctions hit is blocking. Other issues refer the case.
 - Auto-approval is a policy record, not a core-banking action.
+- Identity can continue with reduced context if Completeness failed, and it records that limitation.
 
 ## Completed functionality
 
 - Create, upload, or select a synthetic case
 - Four specialised agents with typed hand-offs
 - Live sequential execution in the UI
+- Execution trace with agent status, attempts, and findings
 - Approve / reject / refer recommendation with reasons
 - Human approval required, and human review only on exception
 - Audit tables for cases, runs, and decisions
@@ -197,10 +296,12 @@ db/schema.sql                 MySQL tables
 
 ## Known limitations
 
+- Agents are deterministic specialists, not independently reasoning LLM workers
 - No real identity, document, or sanctions providers
 - No authentication or role-based access
 - The UI is a single review workstation, not a queue manager
 - A small local model can still write awkward explanations
+- There is no durable workflow engine, so an interrupted run is not resumed
 
 ## Security considerations
 
@@ -209,6 +310,7 @@ db/schema.sql                 MySQL tables
 - Request bodies are validated with Zod before orchestration or persistence.
 - Decision writes are transactional and only allowed while a run is `AWAITING_HUMAN`.
 - Agents cannot approve an account by themselves in the default mode.
+- The LLM is not trusted to change the decision. Unsafe rewrites are discarded.
 
 ## Productionising
 
@@ -217,6 +319,7 @@ db/schema.sql                 MySQL tables
 - Move orchestration to a durable workflow engine with idempotent retries
 - Add schema migrations, secrets management, structured logging, and metrics
 - Require maker-checker control for high-risk cases
+- Keep recommendation, policy, and core-banking execution as separate services
 
 ## Increasing autonomy safely
 
@@ -225,7 +328,36 @@ db/schema.sql                 MySQL tables
 3. Auto-refer or auto-reject only after measured precision on synthetic and shadow traffic.
 4. Require dual control for sanctions, PEP, and failed-agent cases.
 5. Let agents draft actions, then execute only through a separate policy service with kill switches.
+6. Increase autonomy one case type at a time, and keep a human override on every automated path.
 
 ## AI tools and decisions
 
-This solution was implemented with Cursor / Grok. The rule engine stays in charge of the decision. The LLM is used only to explain that decision in plainer language.
+### Tools used
+
+This assignment was implemented with **Cursor**, using **Grok** as the AI coding assistant. The assistant was used to draft and revise application code, tests, comments, and this README. The running app was checked against the assignment brief after the main implementation steps.
+
+### What the assistant was used for
+
+- Scaffolding the React UI, Express API, MySQL persistence, and TypeScript contracts
+- Implementing the four agents, supervisor, retries, and autonomy modes
+- Adding the live sequential run view and optional Ollama explanations
+- Writing workflow tests and setup documentation
+
+### Design decisions in this solution
+
+These are the decisions that shape the submitted design:
+
+1. **Custom TypeScript supervisor, not an external agent framework.** The workflow is a short, ordered pipeline. A small orchestrator makes hand-offs, retries, and termination easy to inspect in a screening review.
+2. **Mocked specialist agents with deterministic rules.** The brief allows a mocked AI implementation. Rules keep Approve / Reject / Refer auditable and keep tests independent of a model.
+3. **LLM used only for explanation.** Ollama or OpenAI may rewrite findings in plainer English. Finding codes, severity, and the recommendation stay under rule control. If the model is off or returns unsafe wording, the original text is kept.
+4. **Typed contracts between agents.** Each agent returns a Zod-validated structure. Identity depends on Completeness output. Recommendation depends on every prior `AgentResult`.
+5. **Recommendation is separate from action.** Agents produce a recommendation. A human decision, or exception-only policy, is a later step. Agents never write the `decisions` table.
+6. **Two autonomy modes with a conservative exception path.** Human approval is the default. Exception-only mode auto-records only a clean Approve with healthy agents.
+7. **Failure is visible and safe.** Each agent has a timeout and up to three attempts. A failed agent cannot produce Approve. The case is referred for manual review.
+8. **Synthetic data and local MySQL.** Sample cases use fictional names and addresses. The database stores the case, the full run output, and any human decision for audit.
+
+### How the result was checked
+
+- `cd backend && npm test` covers clean approval, mismatch referral, sanctions rejection, agent failure, typed hand-off, and sequential event order.
+- The UI was used to run clean, missing-document, and sanctions cases, including both autonomy modes.
+- The recommendation remains Approve, Reject, or Refer even when the LLM rewrites the explanation.
